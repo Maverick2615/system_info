@@ -1,0 +1,424 @@
+/*
+========================================================
+              SYSINFO PROFESSIONAL EDITION
+========================================================
+ Project       : Computer Hardware Diagnostics
+ Programmer    : Maverick
+ Language      : C
+ Version       : 3.0
+ Platform      : Windows
+ Description   : Automatic Computer System Information
+========================================================
+*/
+
+#define WIN32_LEAN_AND_MEAN
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <windows.h>
+#include <ctype.h>
+
+#define APP_NAME "SYSINFO PROFESSIONAL"
+#define VERSION  "3.0"
+#define AUTHOR   "MAVERICK"
+#define GB       1073741824.0
+
+/* Function declarations */
+
+void line(void);
+void heading(const char *title);
+void startupScreen(void);
+void systemInfo(void);
+void processorInfo(void);
+void memoryInfo(void);
+void diskInfo(void);
+void completeReport(void);
+void showMenu(void);
+void waitForEnter(void);
+void clearScreen(void);
+
+
+/* Horizontal line */
+
+void line(void)
+{
+    printf("====================================================\n");
+}
+
+
+/* Section heading */
+
+void heading(const char *title)
+{
+    printf("\n");
+    line();
+    printf("              %s\n", title);
+    line();
+}
+
+
+/* Clear console */
+
+void clearScreen(void)
+{
+    system("cls");
+}
+
+
+/* Wait for ENTER */
+
+void waitForEnter(void)
+{
+    int ch;
+
+    printf("\nPress ENTER to return to menu...");
+
+    while ((ch = getchar()) != '\n' && ch != EOF);
+}
+
+
+/* Startup screen */
+
+void startupScreen(void)
+{
+    clearScreen();
+
+    printf("\n");
+    line();
+
+    printf("             %s\n", APP_NAME);
+    printf("          COMPUTER DIAGNOSTICS SYSTEM\n");
+
+    line();
+
+    printf("\n     Automatic Hardware Detection Tool\n");
+    printf("\n     Developed by : %s", AUTHOR);
+    printf("\n     Version      : %s", VERSION);
+
+    printf("\n\n");
+
+    line();
+
+    printf("          SYSTEM INITIALIZATION COMPLETE\n");
+
+    line();
+}
+
+
+/* System information */
+
+void systemInfo(void)
+{
+    heading("SYSTEM INFORMATION");
+
+    char hostname[256] = "Unknown";
+
+    DWORD size = sizeof(hostname);
+
+    if (GetComputerNameA(hostname, &size))
+    {
+        printf("Computer Name    : %s\n", hostname);
+    }
+    else
+    {
+        printf("Computer Name    : Unknown\n");
+    }
+
+    OSVERSIONINFOEXA os;
+
+    memset(&os, 0, sizeof(os));
+
+    os.dwOSVersionInfoSize = sizeof(os);
+
+    /*
+       GetVersionEx may report compatibility-adjusted
+       versions on modern Windows.
+    */
+
+    printf("Operating System : Windows\n");
+
+    SYSTEM_INFO si;
+
+    GetNativeSystemInfo(&si);
+
+    printf("Logical CPUs     : %lu\n",
+           (unsigned long)si.dwNumberOfProcessors);
+
+    printf("Architecture     : ");
+
+    /*
+       Numeric architecture values avoid depending
+       on newer SDK constants.
+    */
+
+    switch (si.wProcessorArchitecture)
+    {
+        case 9:
+            printf("x64 (64-bit)\n");
+            break;
+
+        case 5:
+            printf("ARM (32-bit)\n");
+            break;
+
+        case 12:
+            printf("ARM64\n");
+            break;
+
+        case 0:
+            printf("x86 (32-bit)\n");
+            break;
+
+        default:
+            printf("Unknown architecture\n");
+    }
+}
+
+
+/* Processor information */
+
+void processorInfo(void)
+{
+    heading("PROCESSOR INFORMATION");
+
+    char *cpu = getenv("PROCESSOR_IDENTIFIER");
+
+    if (cpu != NULL)
+    {
+        printf("CPU Model        : %s\n", cpu);
+    }
+    else
+    {
+        printf("CPU Model        : Not available\n");
+    }
+
+    SYSTEM_INFO si;
+
+    GetNativeSystemInfo(&si);
+
+    printf("Logical CPUs     : %lu\n",
+           (unsigned long)si.dwNumberOfProcessors);
+
+    printf("Processor Type   : %lu\n",
+           (unsigned long)si.dwProcessorType);
+
+    printf("Page Size        : %lu Bytes\n",
+           (unsigned long)si.dwPageSize);
+
+    printf("Processor Level  : %u\n",
+           (unsigned int)si.wProcessorLevel);
+}
+
+
+/* Memory information */
+
+void memoryInfo(void)
+{
+    heading("MEMORY INFORMATION");
+
+    MEMORYSTATUSEX mem;
+
+    memset(&mem, 0, sizeof(mem));
+
+    mem.dwLength = sizeof(mem);
+
+    if (GlobalMemoryStatusEx(&mem))
+    {
+        printf("Total RAM        : %.2f GB\n",
+               (double)mem.ullTotalPhys / GB);
+
+        printf("Available RAM    : %.2f GB\n",
+               (double)mem.ullAvailPhys / GB);
+
+        printf("Used RAM         : %.2f GB\n",
+               (double)(mem.ullTotalPhys - mem.ullAvailPhys) / GB);
+
+        printf("Memory Usage     : %lu%%\n",
+               (unsigned long)mem.dwMemoryLoad);
+
+        printf("Virtual Memory   : %.2f GB\n",
+               (double)mem.ullTotalVirtual / GB);
+    }
+    else
+    {
+        printf("Unable to retrieve memory information.\n");
+    }
+}
+
+
+/* Storage information */
+
+void diskInfo(void)
+{
+    heading("STORAGE INFORMATION");
+
+    char drive[] = "C:\\";
+
+    ULARGE_INTEGER freeBytes;
+    ULARGE_INTEGER totalBytes;
+    ULARGE_INTEGER totalFree;
+
+    if (GetDiskFreeSpaceExA(
+            drive,
+            &freeBytes,
+            &totalBytes,
+            &totalFree))
+    {
+        printf("Drive            : %s\n", drive);
+
+        printf("Total Storage    : %.2f GB\n",
+               (double)totalBytes.QuadPart / GB);
+
+        printf("Available Space  : %.2f GB\n",
+               (double)freeBytes.QuadPart / GB);
+
+        printf("Used Storage     : %.2f GB\n",
+               (double)(totalBytes.QuadPart - totalFree.QuadPart) / GB);
+    }
+    else
+    {
+        printf("Unable to retrieve disk information.\n");
+    }
+}
+
+
+/* Complete system report */
+
+void completeReport(void)
+{
+    heading("COMPLETE SYSTEM DIAGNOSTICS");
+
+    systemInfo();
+
+    processorInfo();
+
+    memoryInfo();
+
+    diskInfo();
+
+    printf("\n");
+
+    line();
+
+    printf("          SYSTEM REPORT GENERATED\n");
+
+    line();
+}
+
+
+/* Main menu */
+
+void showMenu(void)
+{
+    char input[100];
+
+    int choice;
+
+    while (1)
+    {
+        heading("MAIN CONTROL PANEL");
+
+        printf("\n");
+
+        printf("  [1] System Information\n");
+        printf("  [2] Processor Information\n");
+        printf("  [3] Memory Information\n");
+        printf("  [4] Storage Information\n");
+        printf("  [5] Complete System Report\n");
+        printf("  [0] Exit Application\n");
+
+        printf("\n");
+
+        line();
+
+        printf("  Enter Command : ");
+
+        if (fgets(input, sizeof(input), stdin) == NULL)
+        {
+            return;
+        }
+
+        char *end;
+
+        long value = strtol(input, &end, 10);
+
+        while (isspace((unsigned char)*end))
+        {
+            end++;
+        }
+
+        if (end == input || *end != '\0' ||
+            value < 0 || value > 5)
+        {
+            printf("\nERROR: Please enter a number from 0 to 5.\n");
+
+            waitForEnter();
+
+            continue;
+        }
+
+        choice = (int)value;
+
+        switch (choice)
+        {
+            case 1:
+
+                systemInfo();
+
+                break;
+
+            case 2:
+
+                processorInfo();
+
+                break;
+
+            case 3:
+
+                memoryInfo();
+
+                break;
+
+            case 4:
+
+                diskInfo();
+
+                break;
+
+            case 5:
+
+                completeReport();
+
+                break;
+
+            case 0:
+
+                heading("APPLICATION SHUTDOWN");
+
+                printf("\nThank you for using SYSINFO.\n");
+
+                printf("Developed by %s\n", AUTHOR);
+
+                printf("System diagnostics session terminated.\n");
+
+                line();
+
+                return;
+        }
+
+        waitForEnter();
+    }
+}
+
+
+/* Main function */
+
+int main(void)
+{
+    startupScreen();
+
+    showMenu();
+
+    return 0;
+}
